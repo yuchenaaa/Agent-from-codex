@@ -128,6 +128,20 @@ export const toolDefinitions : Anthropic.Tool[] = [
             },
             "required" : ["skill_name"]
         }
+    },
+    {
+        "name" : "subagent",
+        "description" : "需要调查、阅读多个文件时调用，它会返回一份总结",
+        "input_schema" : {
+            "type" : "object",
+            "properties" : {
+                "task" : {
+                    "type" : "string",
+                    "description" : "想要派发给subagent的任务以及期望得到的结果,子Agent只读，不能修改文件"
+                }
+            },
+            "required" : ["task"]
+        }
     }
 ]
 

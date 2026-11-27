@@ -9,6 +9,8 @@ import { randomUUID } from "node:crypto";
 import { recallMemories } from "./memory.js";
 import { buildSkillDescription } from "./skills.js";
 import { connectMcp,McpConnection } from "./mcp.js";
+import { runSubAgent } from "./subagent.js";
+import { evaluateGoal } from "./autonomy.js";
 
 
 const MODEL =
@@ -72,6 +74,15 @@ export class Agent {
           })
           continue
         }
+        if (toolUse.name === "subagent"){
+          const subAgentReply = await runSubAgent((toolUse.input as Record<string,any>).task,this.client,MODEL)
+          toolResults.push({
+            "type" : "tool_result",
+            "tool_use_id" : toolUse.id,
+            "content" : subAgentReply
+          })
+          continue
+        }
         const permissionResult = checkPermission(toolUse.name,toolUse.input as Record<string,any>)
         if (permissionResult === "allow"){
         let toolResult = await executeTool(toolUse.name,toolUse.input as Record<string,any>)
@@ -93,6 +104,25 @@ export class Agent {
     }
   };
 
+  async pursueGoal(condition:string,prompt:string):Promise<void>{
+    await this.chat(prompt)
+    for (let i=0;i<5;i++){
+      const transcriptText = this.transcriptText()
+      const evalResult = await evaluateGoal(condition,transcriptText,this.client,MODEL)
+      if (evalResult.met){
+        console.log("目标达成")
+        return
+      }
+      else {
+        const evalPrompt = `本次goal成功的条件为:${condition},本次goal未达成的原因为:${evalResult.reason},请继续完成`
+        console.log(`goal未成功,原因是${evalResult.reason},当前轮次为第${i+1}轮`)
+        await this.chat(evalPrompt)
+      }
+    }
+    console.log("放弃")
+    return
+  }
+
   private async ensureMcp():Promise<void>{
     if (this.mcp){
       return
@@ -110,20 +140,24 @@ export class Agent {
   history():Anthropic.MessageParam[]{
     return this.messages
   };
+
   loadHistory(messages:Anthropic.MessageParam[]):void{
     this.messages = messages
     this.estimateContextTokens = 0
   }
+
   clearHistory():void{
     this.messages = []
     this.estimateContextTokens =0
   }
+
   async checkAndCompact():Promise<void>{
     if (this.estimateContextTokens>500000){
       this.messages = await contextCompact(this.messages,this.client,MODEL)
       this.estimateContextTokens = 0
     }
   }
+
   persistLargeResult(toolName:string,result:string) {
     if (Buffer.byteLength(result,"utf-8")<=30*1024){
       return result
@@ -137,5 +171,30 @@ export class Agent {
     const miniResult = truncuteResult(frontResult)
     return `结果过大，具体文件见路径：${filePath}，内容概览：${miniResult}`
   }
+  }
+
+  private transcriptText(): string{
+    return this.messages.flatMap((msg)=>{
+      if (typeof msg.content ==="string"){
+        return `${msg.role}:${msg.content}`
+      }
+      else {
+        return msg.content.flatMap((block)=>{
+          if (block.type === "text"){
+            return `${msg.role}:${block.text}`
+          }
+          else if (block.type === "tool_use"){
+            return `${msg.role}:[tool_use]调用工具${block.name},输入参数${JSON.stringify(block.input).slice(0,200)}`
+          }
+          else if (block.type === "tool_result"){
+            return `${msg.role}:[tool_result]${block.content?.slice(0,200)}`
+          }
+          else {
+            return []
+          } 
+        })
+      }
+
+    }).join("\n")
   }
 }

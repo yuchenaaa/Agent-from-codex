@@ -18,17 +18,24 @@ export async function runCli(messages:string[] = process.argv.slice(2)){
     const userMessage = messages.join(" ").trim()
     let finalMessage = userMessage
     if (userMessage){
-        if (userMessage.startsWith("/")){
+        if (userMessage.startsWith("--goal")){
+            const condition = messages[1]
+            const prompt = messages.slice(2).join(" ")
+            await agent.pursueGoal(condition,prompt)
+        }
+        else if (userMessage.startsWith("/")){
             const spaceIndex = userMessage.indexOf(" ")
             const skillName = userMessage.slice(1,spaceIndex)
             const args = userMessage.slice(spaceIndex+1)
             const skillDefinition = getSkillByName(skillName)
             finalMessage = resolveSkillPrompt(skillDefinition as SkillDefinition,args)
+            await agent.chat(finalMessage)
         }
-        await agent.chat(finalMessage)
+        else {await agent.chat(finalMessage) }
         const history = agent.history()
         saveSession(history)
-    } else {
+    } 
+    else {
         const rl = readline.createInterface({
             input : process.stdin,
             output : process.stdout
