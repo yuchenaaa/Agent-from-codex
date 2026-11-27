@@ -1,65 +1,33 @@
-# Coding Agent from Claude Code
+# Agent-from-codex
 
-一个使用 TypeScript 从零实现的命令行 Coding Agent，参考 Claude Code 的核心机制逐章构建。
+用 TypeScript 从零实现的命令行 Coding Agent，接入 DeepSeek 的 Anthropic 兼容接口。
 
-项目目前实现了：
+## 功能
 
-- Agent Loop：模型回复、工具调用、工具结果回传的完整循环
-- 六个核心工具：读取、写入、编辑、文件查找、内容搜索和 PowerShell 命令执行
-- System Prompt：静态行为规则与动态运行环境
-- CLI：单次命令和交互式 REPL
-- 会话管理：保存、恢复和清空聊天记录
-- DeepSeek Anthropic 兼容接口
+- **Agent Loop**：流式输出，工具调用循环
+- **工具**：读 / 写 / 编辑文件、查找文件、搜索内容、执行 PowerShell
+- **权限**：危险命令拦截
+- **上下文**：超限自动压缩，大结果落盘
+- **记忆**：从 `.mini-memory/` 召回
+- **Skill**：`.claude/skills/`，支持 `/名称` 触发和模型自动触发
+- **MCP**：通过 stdio 接入外部工具服务器
+- **Subagent**：只读子 Agent 做调研，返回总结
+- **Goal**：`--goal` 由独立评估器判断目标是否达成，未达成则继续
 
-## 运行环境
-
-- Node.js 20+
-- Windows / PowerShell
-- DeepSeek API Key
-
-## 本地运行
-
-安装依赖：
+## 快速开始
 
 ```bash
 npm install
+cp .env.example .env   # 填写 DEEPSEEK_API_KEY、DEEPSEEK_BASE_URL
 ```
-
-复制 `.env.example` 为 `.env`，并填写 DeepSeek 配置：
-
-```dotenv
-DEEPSEEK_API_KEY=your_api_key
-DEEPSEEK_MODEL=deepseek-v4-flash
-DEEPSEEK_BASE_URL=your_anthropic_compatible_base_url
-```
-
-交互式运行：
 
 ```bash
-npm start
+npm start                                           # 交互模式
+npm start -- "概括这个项目"                          # 单次运行
+npm start -- --resume                               # 恢复上次会话
+npm start -- --goal "done.txt 存在" 创建 done.txt    # 追踪目标
 ```
 
-单次运行：
+交互模式命令：`/clear` 清空历史，`/技能名 参数` 调用 Skill，`exit` 退出。
 
-```bash
-npm start -- "读取 package.json 并概括这个项目"
-```
-
-恢复上次会话：
-
-```bash
-npm start -- --resume
-```
-
-## 可用命令
-
-- `/clear`：清空当前聊天记录
-- `exit` 或 `quit`：退出交互模式
-
-## 构建
-
-```bash
-npm run build
-```
-
-项目仍在持续学习和迭代中，后续将继续加入流式输出、权限控制、上下文管理等机制。
+可选：在 `.env` 中设置 `MINI_MCP_SERVER=dist/mcp-server.js` 启用 MCP 示例服务器。
